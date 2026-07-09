@@ -1,0 +1,391 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  husband
+  wife
+}
+
+enum UserStatus {
+  active
+  disabled
+}
+
+enum BindingStatus {
+  pending
+  active
+  dissolved
+}
+
+enum FactType {
+  anniversary
+  her_like
+  her_dislike
+  kid
+  sweet_memory
+  other
+}
+
+enum FactSource {
+  husband
+  wife
+  correction
+}
+
+enum ConversationType {
+  chat
+}
+
+enum MessageSender {
+  wife
+  persona
+  system
+}
+
+enum EmotionMode {
+  chat
+  angry
+  insecure
+  sad
+  work_doubt
+}
+
+enum MemoryType {
+  fact
+  emotion
+  preference
+  event
+  complaint
+}
+
+enum DiaryTranslateStatus {
+  pending
+  completed
+  failed
+}
+
+enum WifeReaction {
+  heart
+  hug
+  kiss
+}
+
+enum UploadedBy {
+  husband
+  wife
+}
+
+enum PushTaskType {
+  morning_greet
+  night_greet
+  memory_feed
+  anniversary
+  miss_you
+  crisis_alert
+  husband_reminder
+  promise_due
+}
+
+enum TargetRole {
+  husband
+  wife
+}
+
+enum PushTaskStatus {
+  pending
+  sent
+  failed
+  canceled
+}
+
+model User {
+  id             String        @id @default(uuid())
+  email          String        @unique
+  password_hash  String
+  role           UserRole
+  nickname       String?
+  avatar_url     String?
+  status         UserStatus    @default(active)
+  created_at     DateTime      @default(now())
+  last_active_at DateTime?
+
+  husband_binding CoupleBinding? @relation("HusbandBinding")
+  wife_binding    CoupleBinding? @relation("WifeBinding")
+
+  @@map("users")
+}
+
+model CoupleBinding {
+  id                                String        @id @default(uuid())
+  husband_id                        String        @unique
+  wife_id                           String?       @unique
+  invite_code                       String        @unique
+  invite_expires_at                 DateTime
+  status                            BindingStatus @default(pending)
+  bound_at                          DateTime?
+  crisis_notify_enabled             Boolean       @default(true)
+  crisis_notify_authorized_by_wife  Boolean       @default(false)
+  created_at                        DateTime      @default(now())
+
+  husband User  @relation("HusbandBinding", fields: [husband_id], references: [id], onDelete: Cascade)
+  wife    User? @relation("WifeBinding", fields: [wife_id], references: [id], onDelete: SetNull)
+
+  persona_profile  PersonaProfile?
+  persona_facts    PersonaFact[]
+  wife_calibration WifeCalibration?
+  style_corrections StyleCorrection[]
+  conversations    Conversation[]
+  messages         Message[]
+  memories         Memory[]
+  emotion_logs     EmotionLog[]
+  diary_entries    DiaryEntry[]
+  miss_you_events  MissYouEvent[]
+  memory_vault     MemoryVault[]
+  push_tasks       PushTask[]
+
+  @@map("couple_bindings")
+}
+
+model PersonaProfile {
+  id                   String   @id @default(uuid())
+  binding_id           String   @unique
+  husband_name         String?
+  years_together       Int?
+  personality_type     String?
+  speech_style         String?
+  catchphrases         Json     @default("[]")
+  wife_nicknames       Json     @default("[]")
+  husband_nickname     String?
+  forbidden_phrases    Json     @default("[]")
+  coaxing_style        String?
+  emoji_style          String?
+  job_description      String?
+  work_schedule        String?
+  motivation_quote     String?
+  promises             Json     @default("[]")
+  forbidden_topics     Json     @default("[]")
+  opening_letter       String?
+  opening_letter_read  Boolean  @default(false)
+  completeness         Int      @default(0)
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
+
+  binding CoupleBinding @relation(fields: [binding_id], references: [id], onDelete: Cascade)
+
+  @@map("persona_profiles")
+}
+
+model PersonaFact {
+  id         String     @id @default(uuid())
+  binding_id String
+  fact_type  FactType
+  content    String
+  fact_date  DateTime?
+  recurring  Boolean    @default(false)
+  source     FactSource @default(husband)
+  is_active  Boolean    @default(true)
+  created_at DateTime   @default(now())
+  updated_at DateTime   @updatedAt
+
+  binding CoupleBinding @relation(fields: [binding_id], references: [id], onDelete: Cascade)
+
+  @@index([binding_id])
+  @@map("persona_facts")
+}
+
+model WifeCalibration {
+  id                          String   @id @default(uuid())
+  binding_id                  String   @unique
+  wants_to_hear_when_angry    String?
+  wants_to_hear_when_insecure String?
+  insecure_moments            String?
+  his_warmest_behaviors       String?
+  his_unsaid_tenderness       String?
+  expected_coaxing            String?
+  created_at                  DateTime @default(now())
+  updated_at                  DateTime @updatedAt
+
+  binding CoupleBinding @relation(fields: [binding_id], references: [id], onDelete: Cascade)
+
+  @@map("wife_calibrations")
+}
+
+model StyleCorrection {
+  id            String   @id @default(uuid())
+  binding_id    String
+  correction    String
+  trigger_type  String
+  trigger_count Int      @default(1)
+  is_active     Boolean  @default(true)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  binding CoupleBinding @relation(fields: [binding_id], references: [id], onDelete: Cascade)
+
+  @@index([binding_id])
+  @@map("style_corrections")
+}
+
+model Conversation {
+  id          String           @id @default(uuid())
+  binding_id  String
+  conv_type   ConversationType @default(chat)
+  started_at  DateTime         @default(now())
+  last_msg_at DateTime?
+
+  binding CoupleBinding @relation(fields: [binding_id], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([binding_id])
+  @@map("conversations")
+}
+
+model Message {
+  id                String         @id @default(uuid())
+  conversation_id   String
+  binding_id        String
+  sender            MessageSender
+  content           String
+  emotion_mode      EmotionMode?
+  emotion_intensity Int?
+  crisis_flag       Boolean        @default(false)
+  prompt_version    String?
+  llm_model         String?
+  feedback          Int?
+  feedback_reason   String?
+  created_at        DateTime       @default(now())
+
+  conversation Conversation  @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  binding      CoupleBinding @relation(fields: [binding_id], references: [id], onDelete: Cascade)
+  memories     Memory[]
+
+  @@index([binding_id, created_at])
+  @@index([conversation_id, created_at])
+  @@map("messages")
+}
+
+model Memory {
+  id            String                     @id @default(uuid())
+  binding_id    String
+  mem_type      MemoryType
+  content       String
+  importance    Int                        @default(3)
+  embedding     Unsupported("vector(1024)")?
+  source_msg_id String?
+  expires_at    DateTime?
+  is_active     Boolean                    @default(true)
+  created_at    DateTime                   @default(now())
+  updated_at    DateTime                   @updatedAt
+
+  binding    CoupleBinding @relation(fields: [binding_id], references: [id], onDelete: Cascade)
+  source_msg Message?      @relation(fields: [source_msg_id], references: [id], onDelete: SetNull)
+
+  @@index([binding_id])
+  @@map("memories")
+}
+
+model EmotionLog {
+  id            String      @id @default(uuid())
+  binding_id    String
+  log_date      DateTime
+  dominant_mode EmotionMode
+  avg_intensity Float
+  msg_count     Int
+  summary       String
+  created_at    DateTime    @default(now())
+
+  binding CoupleBinding @relation(fields: [binding_id], references: [id], onDelete: Cascade)
+
+  @@unique([binding_id, log_date])
+  @@index([binding_id])
+  @@map("emotion_logs")
+}
+
+model DiaryEntry {
+  id                 String               @id @default(uuid())
+  binding_id         String
+  work_tags          Json                 @default("[]")
+  raw_content        String
+  overtime_hours     Float                @default(0)
+  translated_content String?
+  translate_status   DiaryTranslateStatus @default(pending)
+  wife_read          Boolean              @default(false)
+  wife_reaction      WifeReaction?
+  diary_date         DateTime
+  created_at         DateTime             @default(now())
+  updated_at         DateTime             @updatedAt
+
+  binding CoupleBinding @relation(fields: [binding_id], references: [id], onDelete: Cascade)
+
+  @@unique([binding_id, diary_date])
+  @@index([binding_id])
+  @@map("diary_entries")
+}
+
+model MissYouEvent {
+  id           String   @id @default(uuid())
+  binding_id   String
+  context_note String?
+  pushed       Boolean  @default(false)
+  wife_read    Boolean  @default(false)
+  created_at   DateTime @default(now())
+
+  binding CoupleBinding @relation(fields: [binding_id], references: [id], onDelete: Cascade)
+
+  @@index([binding_id, created_at])
+  @@map("miss_you_events")
+}
+
+model MemoryVault {
+  id          String                     @id @default(uuid())
+  binding_id  String
+  title       String
+  content     String
+  photos      Json                       @default("[]")
+  memory_date DateTime?
+  uploaded_by UploadedBy
+  embedding   Unsupported("vector(1024)")?
+  last_fed_at DateTime?
+  created_at  DateTime                   @default(now())
+  updated_at  DateTime                   @updatedAt
+
+  binding CoupleBinding @relation(fields: [binding_id], references: [id], onDelete: Cascade)
+
+  @@index([binding_id])
+  @@map("memory_vault")
+}
+
+model PushTask {
+  id           String         @id @default(uuid())
+  binding_id   String
+  task_type    PushTaskType
+  target_role  TargetRole
+  payload      Json           @default("{}")
+  scheduled_at DateTime
+  status       PushTaskStatus @default(pending)
+  sent_at      DateTime?
+  created_at   DateTime       @default(now())
+  updated_at   DateTime       @updatedAt
+
+  binding CoupleBinding @relation(fields: [binding_id], references: [id], onDelete: Cascade)
+
+  @@index([binding_id, scheduled_at])
+  @@index([status, scheduled_at])
+  @@map("push_tasks")
+}
+
+model SystemSetting {
+  id         String   @id @default(uuid())
+  key        String   @unique
+  value      Json
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("system_settings")
+}

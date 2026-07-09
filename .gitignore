@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.pnpm-store/
+dist/
+.next/
+out/
+coverage/
+uploads/
+*.log
+*.tsbuildinfo
+Dockerfile.local
+.DS_Store
+Thumbs.db

@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: echolove
+          POSTGRES_PASSWORD: echolove
+          POSTGRES_DB: echolove
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U echolove -d echolove"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile=false
+      - run: pnpm prisma:generate
+      - run: pnpm prisma:migrate:deploy
+        env:
+          DATABASE_URL: postgresql://echolove:echolove@localhost:5432/echolove?schema=public
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+        env:
+          DATABASE_URL: postgresql://echolove:echolove@localhost:5432/echolove?schema=public
+          JWT_SECRET: ci_jwt_secret_at_least_16_chars
+          ADMIN_PASSWORD: ci_admin_password
+          LLM_API_KEY: ci_placeholder

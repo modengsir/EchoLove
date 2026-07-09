@@ -1,0 +1,65 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: echolove-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-echolove}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace_with_postgres_password}
+      POSTGRES_DB: ${POSTGRES_DB:-echolove}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - echolove_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    container_name: echolove-server
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-echolove}:${POSTGRES_PASSWORD:-replace_with_postgres_password}@db:5432/${POSTGRES_DB:-echolove}?schema=public
+      JWT_SECRET: ${JWT_SECRET:-replace_with_a_long_random_secret}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-replace_with_admin_password}
+      LLM_PROVIDER: ${LLM_PROVIDER:-deepseek}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-replace_with_your_key}
+      LLM_CHAT_MODEL: ${LLM_CHAT_MODEL:-deepseek-chat}
+      LLM_EMBEDDING_MODEL: ${LLM_EMBEDDING_MODEL:-replace_with_embedding_model}
+    ports:
+      - "${SERVER_PORT:-3001}:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: echolove-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:${SERVER_PORT:-3001}
+      SERVER_INTERNAL_API_BASE_URL: http://server:3001
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      server:
+        condition: service_healthy
+
+volumes:
+  echolove_pgdata:

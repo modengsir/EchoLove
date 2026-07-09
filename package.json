@@ -1,0 +1,21 @@
+{
+  "name": "echolove",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EchoLove 回声爱人 - 开源 AI 情感分身，数据完全自托管",
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "build": "corepack pnpm -r build",
+    "dev": "corepack pnpm -r --parallel dev",
+    "lint": "corepack pnpm -r lint",
+    "typecheck": "corepack pnpm -r typecheck",
+    "test": "corepack pnpm -r test",
+    "prisma:generate": "corepack pnpm --filter @echolove/server prisma:generate",
+    "prisma:migrate:deploy": "corepack pnpm --filter @echolove/server prisma:migrate:deploy",
+    "prisma:seed": "corepack pnpm --filter @echolove/server prisma:seed"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4"
+  }
+}
